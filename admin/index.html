@@ -741,7 +741,7 @@ navRelatorios.innerHTML='<button type="button" class="btn btn-primary" id="abaPr
 mainAdmin.prepend(navRelatorios);
 const painelVendas=document.createElement('section');
 painelVendas.hidden=true;
-painelVendas.innerHTML='<h2>Relatórios de vendas</h2><label for="mesRelatorio">Mês da venda</label><input id="mesRelatorio" type="month"><p id="erroRelatorio" role="status"></p><div id="resumoRelatorio" style="display:flex;gap:20px;flex-wrap:wrap;margin:20px 0"></div><p>O resumo considera as vendas registradas no mês escolhido. “Recebido” soma os pagamentos confirmados dessas vendas.</p><div style="overflow:auto"><table><thead><tr><th>Data e hora</th><th>Produto / cor</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Pagamento</th></tr></thead><tbody id="linhasRelatorio"></tbody></table></div><h3>Baixas anteriores sem valor registrado</h3><p>Registros recuperados dos produtos, limitados às últimas 50 baixas de cada cadastro. Não entram nos totais financeiros.</p><div id="historicoBaixas"></div>';
+painelVendas.innerHTML='<h2>Relatórios de vendas</h2><label for="mesRelatorio">Mês da venda</label><input id="mesRelatorio" type="month"><p id="erroRelatorio" role="status"></p><div id="resumoRelatorio" style="display:flex;gap:20px;flex-wrap:wrap;margin:20px 0"></div><p>O resumo considera as vendas registradas no mês escolhido. “Recebido” soma os pagamentos confirmados dessas vendas.</p><div style="overflow:auto"><table><thead><tr><th>Data e ações</th><th>Produto / cor</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Pagamento</th></tr></thead><tbody id="linhasRelatorio"></tbody></table></div><h3>Baixas anteriores sem valor registrado</h3><p>Registros recuperados dos produtos, limitados às últimas 50 baixas de cada cadastro. Não entram nos totais financeiros.</p><div id="historicoBaixas"></div>';
 mainAdmin.append(painelVendas);
 const campoMes=document.getElementById('mesRelatorio');
 function mesVenda(data){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date(data));}
@@ -752,6 +752,13 @@ let vendasRelatorio=[];
 let produtosRelatorio=[];
 let pararRelatorios;
 let usuarioRelatorio;
+function botaoExcluirRelatorio(venda){
+ const atributo=venda.pedidoId?'data-excluir-pedido':'data-excluir-baixa';
+ const id=venda.pedidoId||venda.id;
+ const texto=venda.pedidoId?'Excluir pedido':'Excluir registro';
+ return '<div style="margin-top:10px"><button type="button" class="btn order-delete" '+atributo+'="'+escapeText(id)+'">'+texto+'</button></div>';
+}
+
 function resumirRelatorio(vendas){
  return vendas.reduce((s,v)=>{s.quantidade+=v.quantidade;s.total+=v.totalCentavos;const recebido=Number.isSafeInteger(v.recebidoCentavos)?v.recebidoCentavos:(v.pagamento==='recebido'?v.totalCentavos:0);s.recebido+=recebido;s.pendente+=v.totalCentavos-recebido;return s;},{quantidade:0,total:0,recebido:0,pendente:0});
 }
@@ -759,10 +766,10 @@ function renderRelatorio(){
  const vendas=vendasRelatorio.filter(v=>v.data&&mesVenda(v.data)===campoMes.value).sort((a,b)=>b.data.localeCompare(a.data));
  const resumo=resumirRelatorio(vendas);
  document.getElementById('resumoRelatorio').innerHTML=[['Unidades vendidas',resumo.quantidade],['Total vendido',valorVenda(resumo.total)],['Recebido dessas vendas',valorVenda(resumo.recebido)],['A receber',valorVenda(resumo.pendente)]].map(([nome,valor])=>'<div class="card"><strong>'+nome+'</strong><div>'+valor+'</div></div>').join('');
- document.getElementById('linhasRelatorio').innerHTML=vendas.length?vendas.map(v=>'<tr><td>'+escapeText(dataVenda(v.data))+(v.pedidoId?'<br>Pedido '+escapeText(v.pedidoId.slice(0,8).toUpperCase())+'<br>'+escapeText(v.clienteNome):'')+'</td><td>'+escapeText(v.produtoNome)+' / '+escapeText(v.corNome)+'</td><td>'+v.quantidade+'</td><td>'+(v.pedidoId?'Vários itens':valorVenda(v.precoCentavos))+'</td><td>'+valorVenda(v.totalCentavos)+'</td><td>'+(v.pagamento==='recebido'?'Recebido':'Pendente <button type="button" class="btn btn-ghost" data-receber-venda="'+escapeText(v.id)+'">Marcar recebido</button>')+'</td></tr>').join(''):'<tr><td colspan="6">Nenhuma venda registrada neste mês.</td></tr>';
+ document.getElementById('linhasRelatorio').innerHTML=vendas.length?vendas.map(v=>'<tr><td>'+escapeText(dataVenda(v.data))+botaoExcluirRelatorio(v)+(v.pedidoId?'<br>Pedido '+escapeText(v.pedidoId.slice(0,8).toUpperCase())+'<br>'+escapeText(v.clienteNome):'')+'</td><td>'+escapeText(v.produtoNome)+' / '+escapeText(v.corNome)+'</td><td>'+v.quantidade+'</td><td>'+(v.pedidoId?'Vários itens':valorVenda(v.precoCentavos))+'</td><td>'+valorVenda(v.totalCentavos)+'</td><td>'+(v.pagamento==='recebido'?'Recebido':'Pendente <button type="button" class="btn btn-ghost" data-receber-venda="'+escapeText(v.id)+'">Marcar recebido</button>')+'</td></tr>').join(''):'<tr><td colspan="6">Nenhuma venda registrada neste mês.</td></tr>';
  const ids=new Set(vendasRelatorio.map(v=>v.id));
- const anteriores=produtosRelatorio.flatMap(p=>(p.baixasRecentes||[]).filter(b=>!ids.has(b.id)&&b.data&&mesVenda(b.data)===campoMes.value).map(b=>({...b,produto:p.name,cor:(p.cores||[]).find(c=>String(c.id)===b.corId)?.nome||b.corId}))).sort((a,b)=>b.data.localeCompare(a.data));
- document.getElementById('historicoBaixas').innerHTML=anteriores.length?anteriores.map(b=>'<p>'+escapeText(dataVenda(b.data))+' — '+escapeText(b.produto)+' / '+escapeText(b.cor)+' — '+Number(b.quantidade)+' rolo(s). Valor não registrado.</p>').join(''):'<p>Nenhuma baixa anterior neste mês.</p>';
+ const anteriores=produtosRelatorio.flatMap(p=>(p.baixasRecentes||[]).filter(b=>!ids.has(b.id)&&b.data&&mesVenda(b.data)===campoMes.value).map(b=>({...b,produtoId:p.id,produto:p.name,cor:(p.cores||[]).find(c=>String(c.id)===b.corId)?.nome||b.corId}))).sort((a,b)=>b.data.localeCompare(a.data));
+ document.getElementById('historicoBaixas').innerHTML=anteriores.length?anteriores.map(b=>'<p>'+escapeText(dataVenda(b.data))+' — '+escapeText(b.produto)+' / '+escapeText(b.cor)+' — '+Number(b.quantidade)+' rolo(s). Valor não registrado. <button type="button" class="btn order-delete" data-excluir-baixa="'+escapeText(b.id)+'" data-produto-baixa="'+escapeText(b.produtoId)+'">Excluir baixa</button></p>').join(''):'<p>Nenhuma baixa anterior neste mês.</p>';
 }
 window.receberProdutosRelatorio=produtos=>{produtosRelatorio=produtos;renderRelatorio();};
 function selecionarAbaAdmin(vendas){painelVendas.hidden=!vendas;painelProdutos.hidden=vendas;document.getElementById('abaProdutosAdmin').setAttribute('aria-pressed',String(!vendas));document.getElementById('abaVendasAdmin').setAttribute('aria-pressed',String(vendas));}
@@ -990,7 +997,7 @@ document.addEventListener('click',async e=>{
  try{
   if(b.hasAttribute('data-excluir-pedido')){
    const pedido=pedidosCadastrados.find(p=>p.id===b.dataset.excluirPedido);
-   if(!pedido)return;
+   if(!pedido){alert('A lista de pedidos ainda está carregando. Abra Pedidos e tente novamente.');return;}
    if(!confirm('Excluir o pedido de '+pedido.clienteNome+' no total de '+valorVenda(pedido.totalCentavos)+'? O pedido e seus pagamentos serão apagados dos relatórios. As quantidades baixadas voltarão ao estoque. Essa exclusão não pode ser desfeita pelo painel.'))return;
    b.disabled=true;await excluirPedidoNoBanco(pedido.id);return;
   }
@@ -1003,6 +1010,66 @@ auth.onAuthStateChanged(user=>{
  clientesPedidos=[];pedidosCadastrados=[];itensRascunho=[];pedidoToken=crypto.randomUUID();clienteHistoricoId=null;campo('formCliente').reset();campo('novoPedido').reset();campo('pedidoData').value=dataLocalPedido();renderRascunho();renderClientes();renderPedidos();
  if(!user)return;
  for(const [colecao,aplicar] of [['site_clientes',dados=>{clientesPedidos=dados.sort((a,b)=>a.nome.localeCompare(b.nome));renderClientes();}],['site_pedidos',dados=>{pedidosCadastrados=dados;renderPedidos();}]])pararClientesPedidos.push(db.collection(colecao).onSnapshot(snap=>{if(auth.currentUser?.uid!==user.uid)return;aplicar(snap.docs.map(d=>({...d.data(),id:d.id})));},err=>{campo('erroPedido').textContent='Não foi possível carregar '+colecao+': '+err.code;campo('erroCliente').textContent='Confira as permissões de '+colecao+' no Firestore.';}));
+});
+
+</script>
+<script>
+async function excluirBaixaAvulsaNoBanco(id,produtoIdAnterior=''){
+ if(!id)throw new Error('O registro não tem identificador. Confira o cadastro antes de excluir.');
+ const vendaRef=db.collection('site_vendas').doc(id);
+ return db.runTransaction(async tx=>{
+  const vendaDoc=await tx.get(vendaRef);
+  const venda=vendaDoc.exists?vendaDoc.data():null;
+  if(venda?.pedidoId)throw new Error('Esse registro pertence a um pedido. Use Excluir pedido para remover a compra completa.');
+  const produtoId=venda?.produtoId||produtoIdAnterior;
+  if(!produtoId){
+   if(!venda)return false;
+   throw new Error('Não foi possível identificar o produto dessa venda.');
+  }
+  const produtoRef=db.collection('site_produtos').doc(produtoId);
+  const produtoDoc=await tx.get(produtoRef);
+  if(!produtoDoc.exists)throw new Error('O produto foi removido. Confira o estoque antes de excluir o registro.');
+  const produto=produtoDoc.data();
+  const recentes=Array.isArray(produto.baixasRecentes)?produto.baixasRecentes:[];
+  const baixa=recentes.find(registro=>registro.id===id);
+  if(!venda&&!baixa)return false;
+  if(venda&&baixa&&(String(venda.corId)!==String(baixa.corId)||Number(venda.quantidade)!==Number(baixa.quantidade))){
+   throw new Error('A venda e a baixa têm informações diferentes. Confira os registros antes de excluir.');
+  }
+  const registro=venda||baixa;
+  const quantidade=Number(registro.quantidade);
+  const cores=Array.isArray(produto.cores)?produto.cores:[];
+  const cor=cores.find(item=>String(item.id)===String(registro.corId));
+  if(!cor)throw new Error('A cor foi removida. Confira o cadastro antes de excluir o registro.');
+  const estoque=Number(cor.estoque);
+  if(!Number.isSafeInteger(quantidade)||quantidade<1||!Number.isSafeInteger(estoque)||estoque<0||!Number.isSafeInteger(estoque+quantidade)){
+   throw new Error('O estoque ou a quantidade da baixa é inválido. Confira o cadastro.');
+  }
+  const novasCores=cores.map(item=>item===cor?{...item,estoque:estoque+quantidade}:item);
+  tx.update(produtoRef,{cores:novasCores,baixasRecentes:recentes.filter(item=>item.id!==id)});
+  if(vendaDoc.exists)tx.delete(vendaRef);
+  return true;
+ });
+}
+
+const exclusoesBaixasEmAndamento=new Set();
+document.addEventListener('click',async evento=>{
+ const botao=evento.target.closest?.('[data-excluir-baixa]');
+ if(!botao)return;
+ const id=botao.dataset.excluirBaixa;
+ if(exclusoesBaixasEmAndamento.has(id))return;
+ if(!confirm('Excluir este registro? A quantidade vendida voltará ao estoque e o registro será retirado dos relatórios. Essa exclusão não pode ser desfeita pelo painel.'))return;
+ exclusoesBaixasEmAndamento.add(id);
+ botao.disabled=true;
+ try{
+  const excluido=await excluirBaixaAvulsaNoBanco(id,botao.dataset.produtoBaixa||'');
+  document.getElementById('erroRelatorio').textContent=excluido?'Registro excluído. Quantidade devolvida ao estoque.':'Esse registro já foi excluído. Atualize o relatório.';
+ }catch(erro){
+  alert('Não foi possível excluir: '+(erro.code||'')+' '+erro.message);
+ }finally{
+  exclusoesBaixasEmAndamento.delete(id);
+  botao.disabled=false;
+ }
 });
 
 </script>
