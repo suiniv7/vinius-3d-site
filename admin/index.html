@@ -97,6 +97,42 @@ const Kits = (()=>{
 })();
 
 </script>
+<style>
+#panel main{max-width:1200px;padding:28px 24px 80px}
+#panel main>nav{padding:6px;background:#e8ede9;border-radius:13px;gap:6px!important;width:fit-content;max-width:100%}
+#panel main>nav .btn{border:0;background:transparent;color:#596b61;min-height:42px}
+#panel main>nav .btn[aria-pressed="true"]{background:#fff;color:#176138;box-shadow:0 2px 7px #152d2010}
+.admin-page-title{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:12px 0 24px}
+.admin-page-title h2{font-size:30px;letter-spacing:-.7px}.admin-page-title p{margin:0}
+.admin-eyebrow{display:block;font-size:11px;font-weight:800;letter-spacing:1.5px;color:#337d53;margin-bottom:8px}
+.order-composer{border:1px solid #dfe6e0;background:white;border-radius:18px;overflow:hidden;margin-bottom:38px;box-shadow:0 4px 20px #162c1b05}
+.composer-title{padding:22px 26px;border-bottom:1px solid #e9ede8}.composer-title h3{font-size:20px}.composer-title span{font-size:14px;color:#718076}
+.order-columns{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:0}.order-fields{padding:12px 26px 24px}
+.admin-step{min-width:0;border:0;border-bottom:1px solid #edf0ec;padding:20px 0;margin:0}.admin-step:last-child{border-bottom:0}
+.admin-step legend{font-size:16px;font-weight:750;padding:10px 0 0}.admin-step legend span{display:inline-flex;align-items:center;justify-content:center;background:#e8f4ec;color:#267545;width:26px;height:26px;border-radius:50%;font-size:13px;margin-right:7px}
+.admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#panel label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:650;color:#536459;margin:0 0 15px}
+#panel input:not([type="checkbox"]):not([type="color"]):not([type="range"]),#panel select,#panel textarea{width:100%;max-width:100%;min-height:43px;border:1px solid #d7dfd8;border-radius:9px;background:#fff;color:#203528;font-family:inherit;font-size:14px;padding:10px 12px}
+#panel textarea{min-height:84px;resize:vertical}#panel input:focus,#panel select:focus,#panel textarea:focus{outline:2px solid #419365;outline-offset:1px}
+.order-review{padding:26px 22px;background:#f4f8f3;border-left:1px solid #e1e8de}.order-review .btn{width:100%}.order-review h3{font-size:20px}.order-review #totalNovoPedido{color:#203b2a;line-height:2;margin:22px 0;font-weight:650}
+.admin-hint{font-size:12px;color:#6e7e72;line-height:1.6;margin-top:10px}
+.draft-items{margin-top:16px}.draft-items>p{padding:12px;background:#f6f8f5;border:1px solid #e5ebe1;border-radius:9px;color:#344e3c;font-size:14px}.draft-items .btn{font-size:12px;padding:5px 9px;margin-left:8px}
+.admin-search{width:300px;max-width:100%;margin-bottom:0!important}.orders-list{display:grid;gap:16px}
+.order-record{background:#fff;border:1px solid #dfe6e0;border-radius:16px;overflow:hidden}
+.order-record header.order-record-head{position:static;z-index:auto;background:#fff;border:0;padding:22px 24px;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.order-record-head small{font-size:12px;color:#77867c}.order-record-head h3{margin:6px 0 2px;font-size:20px}.order-record-head span{font-size:13px;color:#728075}
+.order-badges{display:flex;gap:8px;flex-wrap:wrap}.status-pill{padding:5px 10px;border-radius:20px;background:#eef2ef;font-size:12px!important;color:#536459!important}.status-pill.paid{background:#e3f4e8;color:#267546!important}.status-pill.pending{background:#fff3da;color:#8a631d!important}
+.order-money{display:grid;grid-template-columns:repeat(3,1fr);padding:0 24px 22px;gap:16px}.order-money small{display:block;font-size:12px;color:#6d8072;margin-bottom:4px}.order-money strong{font-size:20px;font-variant-numeric:tabular-nums}
+.order-record details{border-top:1px solid #edf0ec;padding:16px 24px}.order-record summary{cursor:pointer;font-size:14px;font-weight:600;color:#34744b}.order-record details>p{margin:12px 0}.order-record li{font-size:13px;color:#637569;margin:7px 0}
+.order-record footer.order-record-actions{background:#fbfcfa;padding:14px 24px;border-top:1px solid #edf0ec;display:flex;gap:8px;flex-wrap:wrap}.order-delete{color:#a0443f;background:transparent;margin-left:auto}
+.admin-table{overflow-x:auto}#panel table{width:100%;border-collapse:collapse;font-size:13px;margin:16px 0}#panel th{text-align:left;background:#f5f7f3;padding:12px;color:#637469;white-space:nowrap}#panel td{padding:12px;border-bottom:1px solid #e8ede5;vertical-align:top}#panel td small{display:block;color:#708173}
+.admin-empty{padding:30px;background:white;border:1px dashed #ccd9cc;border-radius:12px;text-align:center;color:#718574}
+#formCliente{max-width:560px;padding:24px}#listaClientes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}#listaClientes .card{padding:20px;margin:0}#historicoCliente{margin-top:28px}
+[hidden]{display:none!important}
+@media(max-width:800px){.order-columns{grid-template-columns:1fr}.order-review{border-left:0;border-top:1px solid #dfe7db}.order-review #totalNovoPedido{margin:12px 0}.admin-page-title{align-items:flex-start;flex-wrap:wrap}.admin-search{width:100%}}
+@media(max-width:520px){#panel main{padding:18px 12px 60px}.order-fields,.composer-title{padding-left:16px;padding-right:16px}.admin-grid{grid-template-columns:1fr;gap:0}.order-record header.order-record-head,.order-record details,.order-record footer.order-record-actions{padding:16px}.order-money{padding:0 16px 16px;gap:10px}.order-money strong{font-size:16px}.order-record-actions .btn{width:100%;margin:0}.admin-page-title h2{font-size:26px}}
+
+</style>
 </head>
 <body>
 
@@ -758,28 +794,17 @@ document.addEventListener('click',async e=>{
 const pedidosUI = document.createElement('section');
 pedidosUI.hidden = true;
 pedidosUI.innerHTML = `
-<h2>Pedidos</h2>
-<form id="novoPedido" class="card">
-  <h3>Registrar pedido</h3>
-  <label>Cliente<select id="pedidoCliente" required></select></label>
-  <p>Cadastre o cliente na aba Clientes antes de confirmar a compra.</p>
-  <label>Data da venda<input id="pedidoData" type="datetime-local" required></label>
-  <label>Produto, cor ou opção<select id="pedidoProduto"></select></label>
-  <label>Quantidade<input id="pedidoQuantidade" type="number" min="1" max="999" step="1" value="1"></label>
-  <label>Preço unitário cobrado (R$)<input id="pedidoPreco" type="number" min="0" step=".01"></label>
-  <button id="adicionarItemPedido" class="btn btn-ghost" type="button">Adicionar item</button>
-  <div id="itensNovoPedido"></div>
-  <label>Desconto no pedido (R$)<input id="pedidoDesconto" type="number" min="0" step=".01" value="0"></label>
-  <label>Valor já recebido (R$)<input id="pedidoRecebido" type="number" min="0" step=".01" value="0"></label>
-  <label>Forma de pagamento<select id="pedidoForma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Outro</option></select></label>
-  <label>Observações<textarea id="pedidoObs" maxlength="1000"></textarea></label>
-  <p id="totalNovoPedido" aria-live="polite"></p>
-  <p>A confirmação registra a venda e desconta o estoque das cores. Para produtos sem estoque por cor, o pedido registra a quantidade vendida.</p>
-  <button id="confirmarPedido" type="submit" class="btn btn-primary">Confirmar pedido e baixar estoque</button>
-  <p id="erroPedido" role="status"></p>
+<div class="admin-page-title"><div><span class="admin-eyebrow">VENDAS</span><h2>Pedidos</h2><p>Uma compra, todos os itens e o histórico do pagamento.</p></div><button type="button" class="btn btn-primary" onclick="document.getElementById('novoPedido').scrollIntoView({behavior:'smooth'})">+ Novo pedido</button></div>
+<form id="novoPedido" class="order-composer">
+ <div class="composer-title"><h3>Novo pedido</h3><span>Preencha os três passos e confira o total.</span></div>
+ <div class="order-columns"><div class="order-fields">
+ <fieldset class="admin-step"><legend><span>1</span> Cliente e data</legend><div class="admin-grid"><label>Cliente<select id="pedidoCliente" required></select></label><label>Data da venda<input id="pedidoData" type="datetime-local" required></label></div><p class="admin-hint">Cadastre novos compradores na aba Clientes.</p></fieldset>
+ <fieldset class="admin-step"><legend><span>2</span> Itens da compra</legend><label>Produto, cor ou opção<select id="pedidoProduto"></select></label><div class="admin-grid"><label>Quantidade<input id="pedidoQuantidade" type="number" min="1" max="999" step="1" value="1"></label><label>Preço unitário (R$)<input id="pedidoPreco" type="number" min="0" step=".01"></label></div><button id="adicionarItemPedido" class="btn btn-ghost" type="button">+ Adicionar à compra</button><div id="itensNovoPedido" class="draft-items"></div></fieldset>
+ <fieldset class="admin-step"><legend><span>3</span> Pagamento</legend><div class="admin-grid"><label>Desconto (R$)<input id="pedidoDesconto" type="number" min="0" step=".01" value="0"></label><label>Já recebido (R$)<input id="pedidoRecebido" type="number" min="0" step=".01" value="0"></label><label>Forma de pagamento<select id="pedidoForma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Outro</option></select></label></div><label>Observações<textarea id="pedidoObs" maxlength="1000" placeholder="Combinação de entrega, referência ou detalhes da compra"></textarea></label></fieldset>
+ </div><aside class="order-review"><span class="admin-eyebrow">CONFERÊNCIA</span><h3>Resumo da compra</h3><p id="totalNovoPedido" aria-live="polite"></p><p class="admin-hint">Ao confirmar, os itens com estoque por cor são descontados automaticamente.</p><button id="confirmarPedido" type="submit" class="btn btn-primary">Confirmar pedido</button><p id="erroPedido" role="status"></p></aside></div>
 </form>
-<label>Buscar pedido ou cliente<input id="buscaPedidos" type="search"></label>
-<div id="listaPedidos"></div>`;
+<div class="admin-page-title"><h3>Pedidos registrados</h3><label class="admin-search"><span>Buscar pedido ou cliente</span><input id="buscaPedidos" type="search" placeholder="Nome do cliente ou número"></label></div>
+<div id="listaPedidos" class="orders-list"></div>`;
 mainAdmin.append(pedidosUI);
 const clientesUI = document.createElement('section');
 clientesUI.hidden = true;
@@ -848,7 +873,7 @@ window.receberProdutosRelatorio=produtos=>{receberProdutosAnterior(produtos);atu
 atualizarOpcoesPedido();
 campo('pedidoProduto').onchange=()=>{const i=campo('pedidoProduto').value;campo('pedidoPreco').value=i===''?'':opcoesPedido[Number(i)]?.preco??'';};
 function renderRascunho(){
- campo('itensNovoPedido').innerHTML=itensRascunho.map((i,index)=>'<p>'+escapeText(i.produtoNome)+' / '+escapeText(i.opcaoNome)+' — '+i.quantidade+' × '+valorVenda(i.precoCentavos)+' <button type="button" class="btn btn-ghost" data-remover-item="'+index+'">Remover</button></p>').join('');
+ campo('itensNovoPedido').innerHTML=itensRascunho.length?itensRascunho.map((i,index)=>'<p>'+escapeText(i.produtoNome)+' / '+escapeText(i.opcaoNome)+' — '+i.quantidade+' × '+valorVenda(i.precoCentavos)+' <button type="button" class="btn btn-ghost" data-remover-item="'+index+'">Remover</button></p>').join(''):'<p>Os produtos adicionados aparecerão aqui.</p>';
  try{const t=totaisPedido(itensRascunho,numeroCentavos(campo('pedidoDesconto').value),numeroCentavos(campo('pedidoRecebido').value));campo('totalNovoPedido').textContent='Subtotal '+valorVenda(t.subtotal)+' · Total '+valorVenda(t.total)+' · A receber '+valorVenda(t.pendente);}
  catch(e){campo('totalNovoPedido').textContent=itensRascunho.length?e.message:'';}
 }
@@ -901,8 +926,39 @@ campo('novoPedido').onsubmit=async e=>{
 function renderPedidos(){
  const busca=campo('buscaPedidos').value.toLocaleLowerCase('pt-BR');
  const lista=pedidosCadastrados.filter(p=>(p.id+' '+p.clienteNome).toLocaleLowerCase('pt-BR').includes(busca)).sort((a,b)=>b.data.localeCompare(a.data));
- campo('listaPedidos').innerHTML=lista.map(p=>'<article class="card"><h3>Pedido '+escapeText(p.id.slice(0,8).toUpperCase())+' · '+escapeText(p.clienteNome)+'</h3><p>'+escapeText(dataVenda(p.data))+' · '+escapeText(p.clienteWhats)+'</p>'+p.itens.map(i=>'<p>'+i.quantidade+' × '+escapeText(i.produtoNome)+' / '+escapeText(i.opcaoNome)+' · '+valorVenda(i.totalCentavos)+'</p>').join('')+'<p>Desconto '+valorVenda(p.descontoCentavos)+' · Total '+valorVenda(p.totalCentavos)+' · Recebido '+valorVenda(p.recebidoCentavos)+' · A receber '+valorVenda(p.totalCentavos-p.recebidoCentavos)+'</p><p>Entrega '+(p.entrega==='entregue'?'concluída':'aguardando')+'</p>'+p.pagamentos.map(pg=>'<p>Pagamento '+valorVenda(pg.valorCentavos)+' · '+escapeText(pg.forma)+' · '+escapeText(dataVenda(pg.data))+'</p>').join('')+'<p>'+escapeText(p.obs)+'</p>'+(p.recebidoCentavos<p.totalCentavos?'<button type="button" class="btn btn-primary" data-pagar-pedido="'+escapeText(p.id)+'">Registrar recebimento</button>':'')+(p.entrega!=='entregue'?' <button type="button" class="btn btn-ghost" data-entregar-pedido="'+escapeText(p.id)+'">Marcar entregue</button>':'')+'</article>').join('')||'<p>Nenhum pedido encontrado.</p>';
+ campo('listaPedidos').innerHTML=lista.map(p=>{
+  const saldo=p.totalCentavos-p.recebidoCentavos;
+  const itens=p.itens.map(i=>'<tr><td><strong>'+escapeText(i.produtoNome)+'</strong><small>'+escapeText(i.opcaoNome)+'</small></td><td>'+i.quantidade+'</td><td>'+valorVenda(i.precoCentavos)+'</td><td>'+valorVenda(i.totalCentavos)+'</td></tr>').join('');
+  const pagamentos=p.pagamentos.map(pg=>'<li>'+escapeText(dataVenda(pg.data))+' · '+escapeText(pg.forma)+' <strong>'+valorVenda(pg.valorCentavos)+'</strong></li>').join('');
+  return '<article class="order-record"><header class="order-record-head"><div><small>Pedido '+escapeText(p.id.slice(0,8).toUpperCase())+' · '+escapeText(dataVenda(p.data))+'</small><h3>'+escapeText(p.clienteNome)+'</h3><span>'+escapeText(p.clienteWhats)+'</span></div><div class="order-badges"><span class="status-pill '+(saldo?'pending':'paid')+'">'+(saldo?'Pagamento pendente':'Pago')+'</span><span class="status-pill">'+(p.entrega==='entregue'?'Entregue':'Aguardando entrega')+'</span></div></header><div class="order-money"><div><small>Total</small><strong>'+valorVenda(p.totalCentavos)+'</strong></div><div><small>Recebido</small><strong>'+valorVenda(p.recebidoCentavos)+'</strong></div><div><small>A receber</small><strong>'+valorVenda(saldo)+'</strong></div></div><details><summary>Ver itens e pagamentos · '+p.itens.length+' item(ns)</summary><div class="admin-table"><table><thead><tr><th>Produto</th><th>Qtd.</th><th>Unitário</th><th>Subtotal</th></tr></thead><tbody>'+itens+'</tbody></table></div><p>Desconto no pedido '+valorVenda(p.descontoCentavos)+'</p><h4>Recebimentos</h4><ul>'+pagamentos+'</ul><p>'+escapeText(p.obs)+'</p></details><footer class="order-record-actions">'+(saldo?'<button type="button" class="btn btn-primary" data-pagar-pedido="'+escapeText(p.id)+'">Registrar recebimento</button>':'')+(p.entrega!=='entregue'?'<button type="button" class="btn btn-ghost" data-entregar-pedido="'+escapeText(p.id)+'">Marcar entregue</button>':'')+'<button type="button" class="btn order-delete" data-excluir-pedido="'+escapeText(p.id)+'">Excluir pedido</button></footer></article>';
+ }).join('')||'<div class="admin-empty">Nenhum pedido encontrado. Registre a primeira compra acima.</div>';
  renderHistoricoCliente();
+}
+async function excluirPedidoNoBanco(id){
+ const ref=db.collection('site_pedidos').doc(id);
+ await db.runTransaction(async tx=>{
+  const doc=await tx.get(ref);
+  if(!doc.exists)return;
+  const pedido=doc.data();
+  const produtos=new Map();
+  const itensEstoque=pedido.itens.filter(i=>i.tipo==='cor');
+  for(const produtoId of new Set(itensEstoque.map(i=>i.produtoId))){
+   const produtoRef=db.collection('site_produtos').doc(produtoId);
+   const produtoDoc=await tx.get(produtoRef);
+   if(!produtoDoc.exists)throw new Error('O produto foi removido. Confira o estoque antes de excluir este pedido.');
+   produtos.set(produtoId,{ref:produtoRef,produto:produtoDoc.data()});
+  }
+  for(const item of itensEstoque){
+   const p=produtos.get(item.produtoId).produto;
+   const cor=(p.cores||[]).find(c=>String(c.id)===item.opcaoId);
+   if(!cor)throw new Error('Uma cor foi removida. Confira o cadastro antes de excluir o pedido.');
+   if(!Number.isSafeInteger(cor.estoque)||cor.estoque<0||!Number.isSafeInteger(item.quantidade)||item.quantidade<1||!Number.isSafeInteger(cor.estoque+item.quantidade))throw new Error('Estoque inválido. Confira o cadastro.');
+   cor.estoque+=item.quantidade;
+  }
+  for(const p of produtos.values())tx.update(p.ref,{cores:p.produto.cores});
+  tx.delete(db.collection('site_vendas').doc(id));
+  tx.delete(ref);
+ });
 }
 async function receberPedido(id,valor,forma,token){
  const ref=db.collection('site_pedidos').doc(id);
@@ -932,6 +988,12 @@ document.addEventListener('click',async e=>{
  if(b.hasAttribute('data-editar-cliente')){const c=clientesPedidos.find(c=>c.id===b.dataset.editarCliente);if(c){campo('clienteId').value=c.id;campo('clienteNome').value=c.nome;campo('clienteWhats').value=c.whats;campo('clienteNome').focus();}return;}
  if(b.hasAttribute('data-historico-cliente')){clienteHistoricoId=b.dataset.historicoCliente;renderHistoricoCliente();return;}
  try{
+  if(b.hasAttribute('data-excluir-pedido')){
+   const pedido=pedidosCadastrados.find(p=>p.id===b.dataset.excluirPedido);
+   if(!pedido)return;
+   if(!confirm('Excluir o pedido de '+pedido.clienteNome+' no total de '+valorVenda(pedido.totalCentavos)+'? O pedido e seus pagamentos serão apagados dos relatórios. As quantidades baixadas voltarão ao estoque. Essa exclusão não pode ser desfeita pelo painel.'))return;
+   b.disabled=true;await excluirPedidoNoBanco(pedido.id);return;
+  }
   if(b.hasAttribute('data-entregar-pedido')){b.disabled=true;await db.collection('site_pedidos').doc(b.dataset.entregarPedido).update({entrega:'entregue',entregueEm:new Date().toISOString()});}
   if(b.hasAttribute('data-pagar-pedido')){const texto=prompt('Valor recebido agora (R$). Exemplo: 85,50');if(texto===null)return;const forma=prompt('Forma de pagamento','Pix');if(forma===null)return;b.disabled=true;await receberPedido(b.dataset.pagarPedido,numeroCentavos(texto.replace(',','.')),forma,crypto.randomUUID());}
  }catch(err){alert('Não foi possível atualizar: '+err.message);b.disabled=false;}
