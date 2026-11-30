@@ -27,7 +27,7 @@ paginasGestao.innerHTML=`
    <div class="fg"><label for="produto-sugerido">Preço sugerido (R$)</label><input id="produto-sugerido" type="number" min="0" step=".01" required></div>
    <div class="fg"><label for="produto-preco">Preço de venda padrão (R$)</label><input id="produto-preco" type="number" min="0" step=".01" required></div>
   </div>
-  <div class="gestao-acoes"><button class="btn btn-green" type="submit">Salvar produto</button><button class="btn btn-ghost" type="button" onclick="limparProduto()">Cancelar / novo</button></div>
+  <div class="gestao-acoes"><button class="btn btn-green" type="submit">Salvar produto</button><button class="btn btn-ghost" type="button" onclick="cancelarNovoProduto()">Cancelar / novo</button></div>
  </form>
  <div class="card" style="padding:20px"><h2>Meus produtos</h2><p class="gestao-ajuda">Alterar um produto não muda o custo ou o preço das vendas já registradas. Este cadastro é da gestão; não publica produtos na loja.</p><div id="lista-produtos" class="gestao-tabela"></div><div id="ficha-produto"></div></div>
 </div>
@@ -57,6 +57,7 @@ while(paginasGestao.firstChild) mainGestao.append(paginasGestao.firstChild);
 
 let rascunhoCalculo = null;
 let produtoCalculadoraId = null;
+let produtoFormularioId = null;
 let materiaisDoCalculo = null;
 function filamentosDoCalculo(){
  const atuais=DB.fils;
@@ -64,31 +65,52 @@ function filamentosDoCalculo(){
  return [...materiaisDoCalculo,...atuais.filter(f=>!materiaisDoCalculo.some(m=>m.id===f.id))];
 }
 function limparProduto(){
- rascunhoCalculo=null;el('form-produto').reset();el('produto-id').value='';el('produto-titulo').textContent='Cadastrar produto';}
-function produtoDoCalculo(){
+ rascunhoCalculo=null;
+ produtoFormularioId=null;
+ el('form-produto').reset();
+ el('produto-id').value='';
+ el('produto-id').defaultValue='';
+ el('produto-nome').value='';
+ el('produto-custo').value='';
+ el('produto-sugerido').value='';
+ el('produto-preco').value='';
+ el('produto-titulo').textContent='Cadastrar novo produto';
+}
+function cancelarNovoProduto(){
+ limpar();
+}
+function produtoDoCalculo(comoNovo=false){
  const nome=el('c-nome').value.trim();const r=calcular();
  if(!nome){toast('Dê um nome ao produto na calculadora.');return;}
  const ficha=capturarCalculo();
  limparProduto();showTab('produtos');rascunhoCalculo=ficha;
- if(produtoCalculadoraId){el('produto-id').value=produtoCalculadoraId;el('produto-titulo').textContent='Atualizar produto calculado';}
+ const produtoOriginal=DB.produtos.find(p=>p.id===produtoCalculadoraId);
+ const mesmoNome=produtoOriginal&&produtoOriginal.nome.trim()===nome;
+ if(produtoCalculadoraId&&!comoNovo&&mesmoNome){produtoFormularioId=produtoCalculadoraId;el('produto-id').value=produtoCalculadoraId;el('produto-titulo').textContent='Atualizar produto calculado';}
  el('produto-nome').value=nome;
  el('produto-custo').value=r.custoUn.toFixed(2);el('produto-sugerido').value=r.precoConsumidor.toFixed(2);el('produto-preco').value=r.precoFinal.toFixed(2);
  el('produto-nome').focus();toast('Confira os valores por unidade e salve o produto.');
 }
 function salvarProduto(e){
  e.preventDefault();if(!el('form-produto').reportValidity())return;
- const id=el('produto-id').value||uid();const nome=el('produto-nome').value.trim();
+ let id=produtoFormularioId||uid();const nome=el('produto-nome').value.trim();
  const custo=Number(el('produto-custo').value), sugerido=Number(el('produto-sugerido').value), preco=Number(el('produto-preco').value);
  if(!nome||![custo,sugerido,preco].every(n=>Number.isFinite(n)&&n>=0)){toast('Confira nome e valores do produto.');return;}
- const anterior=DB.produtos.find(p=>p.id===id);
+ let anterior=DB.produtos.find(p=>p.id===id);
+ // Uma mudança de nome cria outro produto, inclusive se houver um ID antigo no formulário.
+ if(anterior&&anterior.nome.trim()!==nome){id=uid();anterior=undefined;}
+ const veioDoCalculo=Boolean(rascunhoCalculo);
+ if(anterior&&!confirm('Atualizar o produto “'+anterior.nome+'”? Isso altera o cadastro existente. Para criar outro, cancele e use Salvar como novo produto na Calculadora.'))return;
  const produto={...anterior,id,nome,custo,sugerido,preco,ativo:true};
  if(rascunhoCalculo)produto.calculo=JSON.parse(JSON.stringify(rascunhoCalculo));
- if(rascunhoCalculo)produtoCalculadoraId=id;
- DB.produtos=[produto,...DB.produtos.filter(p=>p.id!==id)];limparProduto();atualizarGestao();toast('Produto salvo.');
+
+ DB.produtos=[produto,...DB.produtos.filter(p=>p.id!==id)];
+ limpar();
+ atualizarGestao();toast(veioDoCalculo?'Produto salvo. A calculadora está pronta para um novo produto.':'Produto salvo.');
 }
 function editarProduto(id){rascunhoCalculo=null;const p=DB.produtos.find(p=>p.id===id);if(!p)return;
  if(p.calculo){reabrirCalculoProduto(id);return;}
- showTab('produtos');el('produto-id').value=p.id;el('produto-nome').value=p.nome;el('produto-custo').value=p.custo;el('produto-sugerido').value=p.sugerido;el('produto-preco').value=p.preco;el('produto-titulo').textContent='Editar produto';el('form-produto').scrollIntoView({behavior:'smooth'});}
+ limparProduto();showTab('produtos');produtoFormularioId=p.id;el('produto-id').value=p.id;el('produto-nome').value=p.nome;el('produto-custo').value=p.custo;el('produto-sugerido').value=p.sugerido;el('produto-preco').value=p.preco;el('produto-titulo').textContent='Editar produto';el('form-produto').scrollIntoView({behavior:'smooth'});}
 function arquivarProduto(id){if(!confirm('Arquivar este produto? As vendas anteriores serão mantidas.'))return;DB.produtos=DB.produtos.map(p=>p.id===id?{...p,ativo:false}:p);atualizarGestao();toast('Produto arquivado.');}
 function renderProdutos(){
  const produtos=DB.produtos.filter(p=>p.ativo!==false);
@@ -163,7 +185,7 @@ function verProduto(id){
 }
 function reabrirCalculoProduto(id){
  const p=DB.produtos.find(p=>p.id===id);if(!p)return;
- showTab('calcular');produtoCalculadoraId=id;
+ limparProduto();showTab('calcular');produtoCalculadoraId=id;
  const c=p.calculo;
  if(c){
   materiaisDoCalculo=c.filamentos.filter(x=>x.material).map(x=>({...x.material}));
@@ -177,13 +199,15 @@ function reabrirCalculoProduto(id){
   if(!accRows.length)addAccRow();
   el('c-printer-amor-info').style.display='none';setMode(c.modo);calcular();
  }else{materiaisDoCalculo=null;limparCalculoBase();initCalc();el('c-nome').value=p.nome;calcular();}
- el('produto-em-edicao').textContent='Editando: '+p.nome+'. Ao salvar, este mesmo produto será atualizado.';
+ el('produto-em-edicao').textContent='Editando: '+p.nome+'. Mantendo o nome, você atualiza este produto. Mudando o nome, será criado outro.';
  el('produto-em-edicao').hidden=false;
+ el('salvar-como-novo').hidden=false;el('salvar-como-novo').style.display='block';
  document.querySelector('[onclick="produtoDoCalculo()"]').textContent='Salvar alterações do produto';
  el('tab-calcular').scrollIntoView({behavior:'smooth'});toast('Cálculo aberto para revisão.');
 }
 const limparCalculoBase=limpar;
-limpar=function(){produtoCalculadoraId=null;materiaisDoCalculo=null;rascunhoCalculo=null;limparCalculoBase();el('produto-em-edicao').hidden=true;document.querySelector('[onclick="produtoDoCalculo()"]').textContent='Cadastrar produto';};
+limpar=function(){limparProduto();produtoCalculadoraId=null;materiaisDoCalculo=null;rascunhoCalculo=null;limparCalculoBase();el('produto-em-edicao').textContent='Novo cálculo. Ao salvar, será criado um novo produto.';el('produto-em-edicao').hidden=false;el('salvar-como-novo').hidden=true;el('salvar-como-novo').style.display='none';document.querySelector('[onclick="produtoDoCalculo()"]').textContent='Cadastrar produto';};
+const botaoNovo=document.createElement('button');botaoNovo.id='salvar-como-novo';botaoNovo.type='button';botaoNovo.className='btn btn-ghost';botaoNovo.textContent='Salvar como novo produto';botaoNovo.hidden=true;botaoNovo.style.cssText='width:100%;margin-bottom:8px;display:none';botaoNovo.onclick=()=>produtoDoCalculo(true);document.querySelector('[onclick="produtoDoCalculo()"]').after(botaoNovo);
 const avisoEdicao=document.createElement('p');avisoEdicao.id='produto-em-edicao';avisoEdicao.className='gestao-ajuda';avisoEdicao.hidden=true;el('tab-calcular').prepend(avisoEdicao);
 
 // A tela antiga fica fora da navegação; os dados históricos permanecem preservados.

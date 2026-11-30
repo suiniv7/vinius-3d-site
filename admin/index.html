@@ -828,7 +828,7 @@ clientesUI.innerHTML = `
  <p id="erroCliente" role="status"></p>
 </form>
 <label>Buscar cliente<input id="buscaClientes" type="search"></label>
-<div id="listaClientes"></div><div id="historicoCliente"></div>`;
+<label style="flex-direction:row;align-items:center"><input type="checkbox" id="mostrarClientesArquivados"> Mostrar clientes excluídos</label><div id="listaClientes"></div><div id="historicoCliente"></div>`;
 mainAdmin.append(clientesUI);
 const botaoClientes = document.createElement('button');
 botaoClientes.type = 'button';botaoClientes.className = 'btn btn-ghost';botaoClientes.textContent = 'Clientes';
@@ -910,7 +910,9 @@ async function confirmarPedidoNoBanco(id,clienteId,itens,desconto,recebido,forma
    else if((p.cores||[]).length||Kits.ativo(p))throw new Error('O cadastro do produto mudou. Adicione o item novamente.');
    return {...item,produtoNome:p.name,opcaoNome,totalCentavos:item.quantidade*item.precoCentavos};
   });
-  const cliente=clienteDoc.data(),agora=new Date().toISOString();
+  const cliente=clienteDoc.data();
+  if(cliente.ativo===false)throw new Error('Este cliente foi excluído da lista. Selecione outro cliente ou restaure o cadastro.');
+  const agora=new Date().toISOString();
   const pagamentos=recebido>0?[{id:crypto.randomUUID(),valorCentavos:recebido,forma,data:agora}]:[];
   const pedido={id,clienteId,clienteNome:cliente.nome,clienteWhats:cliente.whats||'',itens:itensSalvos,subtotalCentavos:totais.subtotal,descontoCentavos:desconto,totalCentavos:totais.total,recebidoCentavos:recebido,pagamentos,data,criadoEm:agora,entrega:'aguardando',obs,usuario:auth.currentUser.uid};
   for(const {ref,produto} of produtos.values())if(itens.some(i=>i.produtoId===ref.id&&i.tipo==='cor'))tx.update(ref,{cores:produto.cores});
@@ -976,10 +978,12 @@ async function receberPedido(id,valor,forma,token){
 function renderClientes(){
  const selecionado=campo('pedidoCliente').value;
  campo('pedidoCliente').replaceChildren(new Option('Selecione o cliente',''));
- for(const c of clientesPedidos)campo('pedidoCliente').add(new Option(c.nome+(c.whats?' · '+c.whats:''),c.id));
+ for(const c of clientesPedidos.filter(c=>c.ativo!==false))campo('pedidoCliente').add(new Option(c.nome+(c.whats?' · '+c.whats:''),c.id));
  campo('pedidoCliente').value=selecionado;
  const busca=campo('buscaClientes').value.toLocaleLowerCase('pt-BR');
- campo('listaClientes').innerHTML=clientesPedidos.filter(c=>(c.nome+' '+c.whats).toLocaleLowerCase('pt-BR').includes(busca)).map(c=>'<div class="card"><strong>'+escapeText(c.nome)+'</strong><p>'+escapeText(c.whats)+'</p><button type="button" class="btn btn-ghost" data-editar-cliente="'+escapeText(c.id)+'">Editar</button> <button type="button" class="btn btn-ghost" data-historico-cliente="'+escapeText(c.id)+'">Histórico de compras</button></div>').join('')||'<p>Nenhum cliente encontrado.</p>';
+ const excluidos=campo('mostrarClientesArquivados').checked;
+ const lista=clientesPedidos.filter(c=>(c.ativo===false)===excluidos&&(c.nome+' '+(c.whats||'')).toLocaleLowerCase('pt-BR').includes(busca));
+ campo('listaClientes').innerHTML=lista.map(c=>'<div class="card"><strong>'+escapeText(c.nome)+'</strong><p>'+escapeText(c.whats)+'</p>'+(c.ativo===false?'<p>Cadastro excluído da lista ativa</p><button type="button" class="btn btn-ghost" data-restaurar-cliente="'+escapeText(c.id)+'">Restaurar cliente</button>':'<button type="button" class="btn btn-ghost" data-editar-cliente="'+escapeText(c.id)+'">Editar</button> <button type="button" class="btn btn-danger" data-excluir-cliente="'+escapeText(c.id)+'">Excluir cliente</button>')+' <button type="button" class="btn btn-ghost" data-historico-cliente="'+escapeText(c.id)+'">Histórico de compras</button></div>').join('')||'<p>Nenhum cliente encontrado.</p>';
  renderHistoricoCliente();
 }
 function renderHistoricoCliente(){
@@ -1073,6 +1077,7 @@ campo('novoCliente').onclick = () => {
  if(!salvandoCliente) limparCadastroCliente(true);
 };
 atualizarModoCliente();
+campo('mostrarClientesArquivados').onchange=renderClientes;
 campo('buscaClientes').oninput=renderClientes;campo('buscaPedidos').oninput=renderPedidos;
 document.addEventListener('click',async e=>{
  const b=e.target.closest?.('button');if(!b)return;
@@ -1155,6 +1160,37 @@ document.addEventListener('click',async evento=>{
   exclusoesBaixasEmAndamento.delete(id);
   botao.disabled=false;
  }
+});
+
+</script>
+<script>
+
+async function alterarStatusCliente(id,ativo){
+ const ref=db.collection('site_clientes').doc(id);
+ await db.runTransaction(async tx=>{
+  const snapshot=await tx.get(ref);
+  if(!snapshot.exists)throw new Error('Cliente não encontrado.');
+  tx.update(ref,{ativo,arquivadoEm:ativo?null:new Date().toISOString()});
+ });
+}
+const clientesEmAlteracao=new Set();
+document.addEventListener('click',async evento=>{
+ const botao=evento.target.closest?.('[data-excluir-cliente],[data-restaurar-cliente]');
+ if(!botao)return;
+ if(salvandoCliente){alert('Aguarde o cadastro terminar de salvar.');return;}
+ const restaurar=botao.hasAttribute('data-restaurar-cliente');
+ const id=restaurar?botao.dataset.restaurarCliente:botao.dataset.excluirCliente;
+ if(clientesEmAlteracao.has(id))return;
+ const cliente=clientesPedidos.find(c=>c.id===id);
+ if(!cliente)return;
+ if(!restaurar&&!confirm('Excluir '+cliente.nome+' da lista de clientes? O cadastro será arquivado e as compras anteriores continuarão no histórico. Você poderá restaurar pela opção Mostrar clientes excluídos.'))return;
+ clientesEmAlteracao.add(id);botao.disabled=true;
+ try{
+  await alterarStatusCliente(id,restaurar);
+  if(clienteEmEdicao?.id===id)limparCadastroCliente();
+  campo('erroCliente').textContent=restaurar?'Cliente restaurado.':'Cliente excluído da lista. Veja os cadastros arquivados em Mostrar clientes excluídos.';
+ }catch(erro){alert('Não foi possível atualizar o cliente: '+erro.message);}
+ finally{clientesEmAlteracao.delete(id);botao.disabled=false;}
 });
 
 </script>
