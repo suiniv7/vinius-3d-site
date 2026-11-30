@@ -818,6 +818,8 @@ clientesUI.hidden = true;
 clientesUI.innerHTML = `
 <h2>Clientes</h2>
 <form id="formCliente" class="card">
+ <h3 id="clienteModo">Novo cliente</h3>
+ <p id="clienteOrientacao" class="admin-hint">Cada cadastro cria um cliente com seu próprio histórico de compras.</p>
  <input id="clienteId" type="hidden">
  <label>Nome<input id="clienteNome" maxlength="120" required></label>
  <label>WhatsApp<input id="clienteWhats" type="tel" maxlength="30"></label>
@@ -986,13 +988,96 @@ function renderHistoricoCliente(){
  const pedidos=pedidosCadastrados.filter(p=>p.clienteId===c.id).sort((a,b)=>b.data.localeCompare(a.data));
  campo('historicoCliente').innerHTML='<h3>Histórico de '+escapeText(c.nome)+'</h3><p>'+pedidos.length+' pedido(s) · Total '+valorVenda(pedidos.reduce((s,p)=>s+p.totalCentavos,0))+'</p>'+pedidos.map(p=>'<div class="card"><strong>'+escapeText(dataVenda(p.data))+' · '+valorVenda(p.totalCentavos)+'</strong>'+p.itens.map(i=>'<p>'+i.quantidade+' × '+escapeText(i.produtoNome)+' / '+escapeText(i.opcaoNome)+'</p>').join('')+'</div>').join('');
 }
-campo('formCliente').onsubmit=async e=>{e.preventDefault();if(!campo('formCliente').reportValidity())return;const nome=campo('clienteNome').value.trim();if(!nome)return;campo('salvarCliente').disabled=true;try{const id=campo('clienteId').value||crypto.randomUUID();campo('clienteId').value=id;await db.collection('site_clientes').doc(id).set({nome,whats:campo('clienteWhats').value.trim(),atualizadoEm:new Date().toISOString(),usuario:auth.currentUser.uid},{merge:true});campo('formCliente').reset();campo('erroCliente').textContent='Cliente salvo.';}catch(err){campo('erroCliente').textContent='Erro ao salvar: '+(err.code||'')+' '+err.message;}finally{campo('salvarCliente').disabled=false;}};
-campo('novoCliente').onclick=()=>campo('formCliente').reset();
+
+let clienteEmEdicao = null;
+let novoClienteId = crypto.randomUUID();
+let salvandoCliente = false;
+let versaoFormularioCliente = 0;
+
+function atualizarModoCliente(){
+ const editando = Boolean(clienteEmEdicao);
+ campo('clienteModo').textContent = editando ? 'Editando: ' + clienteEmEdicao.nome : 'Novo cliente';
+ campo('clienteOrientacao').textContent = editando
+  ? 'Você está alterando este cadastro. Para outra pessoa, clique em Novo cliente.'
+  : 'Cada cadastro cria um cliente com seu próprio histórico de compras.';
+ campo('salvarCliente').textContent = editando ? 'Salvar alterações' : 'Cadastrar cliente';
+ campo('novoCliente').textContent = editando ? 'Cancelar edição / Novo cliente' : 'Novo cliente';
+}
+
+function limparCadastroCliente(focar = false){
+ versaoFormularioCliente++;
+ clienteEmEdicao = null;
+ novoClienteId = crypto.randomUUID();
+ campo('formCliente').reset();
+ // O valor de um input hidden também vira o valor padrão. Limpe-o explicitamente.
+ campo('clienteId').value = '';
+ campo('clienteId').defaultValue = '';
+ campo('clienteNome').value = '';
+ campo('clienteWhats').value = '';
+ campo('erroCliente').textContent = '';
+ clienteHistoricoId = null;
+ renderHistoricoCliente();
+ atualizarModoCliente();
+ if(focar) campo('clienteNome').focus();
+}
+
+function editarCadastroCliente(id){
+ if(salvandoCliente) return;
+ const cliente = clientesPedidos.find(c => c.id === id);
+ if(!cliente) return;
+ limparCadastroCliente();
+ clienteEmEdicao = {id: cliente.id, nome: cliente.nome};
+ campo('clienteId').value = cliente.id;
+ campo('clienteNome').value = cliente.nome;
+ campo('clienteWhats').value = cliente.whats || '';
+ atualizarModoCliente();
+ campo('formCliente').scrollIntoView({behavior: 'smooth', block: 'center'});
+ campo('clienteNome').focus();
+}
+
+campo('formCliente').onsubmit = async evento => {
+ evento.preventDefault();
+ if(salvandoCliente || !campo('formCliente').reportValidity()) return;
+ const nome = campo('clienteNome').value.trim();
+ if(!nome) return;
+ const uid = auth.currentUser?.uid;
+ if(!uid){campo('erroCliente').textContent = 'Entre novamente para salvar o cliente.';return;}
+ const clienteEditado = clienteEmEdicao;
+ if(clienteEditado && !confirm('Salvar as alterações no cadastro de ' + clienteEditado.nome + '? Para cadastrar outra pessoa, cancele e clique em Novo cliente.')) return;
+ const id = clienteEditado ? clienteEditado.id : novoClienteId;
+ const versao = versaoFormularioCliente;
+ const dados = {nome, whats: campo('clienteWhats').value.trim(), atualizadoEm: new Date().toISOString(), usuario: uid};
+ const controles = [...campo('formCliente').querySelectorAll('input, button')];
+ salvandoCliente = true;
+ controles.forEach(controle => controle.disabled = true);
+ campo('erroCliente').textContent = 'Salvando cliente...';
+ try{
+  const ref = db.collection('site_clientes').doc(id);
+  if(clienteEditado) await ref.update(dados);
+  else await ref.set(dados, {merge: true});
+  if(auth.currentUser?.uid !== uid || versaoFormularioCliente !== versao) return;
+  limparCadastroCliente();
+  campo('erroCliente').textContent = clienteEditado
+   ? 'Alterações salvas. O formulário está pronto para um novo cliente.'
+   : 'Cliente cadastrado. Você já pode cadastrar a próxima pessoa.';
+ }catch(erro){
+  if(auth.currentUser?.uid === uid && versaoFormularioCliente === versao){
+   campo('erroCliente').textContent = 'Erro ao salvar: ' + (erro.code || '') + ' ' + erro.message;
+  }
+ }finally{
+  salvandoCliente = false;
+  controles.forEach(controle => controle.disabled = false);
+ }
+};
+campo('novoCliente').onclick = () => {
+ if(!salvandoCliente) limparCadastroCliente(true);
+};
+atualizarModoCliente();
 campo('buscaClientes').oninput=renderClientes;campo('buscaPedidos').oninput=renderPedidos;
 document.addEventListener('click',async e=>{
  const b=e.target.closest?.('button');if(!b)return;
  if(b.hasAttribute('data-remover-item')){if(!salvandoPedido){itensRascunho.splice(Number(b.dataset.removerItem),1);renderRascunho();}return;}
- if(b.hasAttribute('data-editar-cliente')){const c=clientesPedidos.find(c=>c.id===b.dataset.editarCliente);if(c){campo('clienteId').value=c.id;campo('clienteNome').value=c.nome;campo('clienteWhats').value=c.whats;campo('clienteNome').focus();}return;}
+ if(b.hasAttribute('data-editar-cliente')){editarCadastroCliente(b.dataset.editarCliente);return;}
  if(b.hasAttribute('data-historico-cliente')){clienteHistoricoId=b.dataset.historicoCliente;renderHistoricoCliente();return;}
  try{
   if(b.hasAttribute('data-excluir-pedido')){
@@ -1007,7 +1092,7 @@ document.addEventListener('click',async e=>{
 });
 auth.onAuthStateChanged(user=>{
  for(const parar of pararClientesPedidos)parar();pararClientesPedidos=[];
- clientesPedidos=[];pedidosCadastrados=[];itensRascunho=[];pedidoToken=crypto.randomUUID();clienteHistoricoId=null;campo('formCliente').reset();campo('novoPedido').reset();campo('pedidoData').value=dataLocalPedido();renderRascunho();renderClientes();renderPedidos();
+ clientesPedidos=[];pedidosCadastrados=[];itensRascunho=[];pedidoToken=crypto.randomUUID();clienteHistoricoId=null;limparCadastroCliente();campo('novoPedido').reset();campo('pedidoData').value=dataLocalPedido();renderRascunho();renderClientes();renderPedidos();
  if(!user)return;
  for(const [colecao,aplicar] of [['site_clientes',dados=>{clientesPedidos=dados.sort((a,b)=>a.nome.localeCompare(b.nome));renderClientes();}],['site_pedidos',dados=>{pedidosCadastrados=dados;renderPedidos();}]])pararClientesPedidos.push(db.collection(colecao).onSnapshot(snap=>{if(auth.currentUser?.uid!==user.uid)return;aplicar(snap.docs.map(d=>({...d.data(),id:d.id})));},err=>{campo('erroPedido').textContent='Não foi possível carregar '+colecao+': '+err.code;campo('erroCliente').textContent='Confira as permissões de '+colecao+' no Firestore.';}));
 });
