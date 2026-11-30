@@ -245,6 +245,7 @@ function precoVenda(p){return temPromocao(p)?p.precoPromocional:Number(p.price);
 function startListening(){
   if(unsubscribe) unsubscribe();
   unsubscribe = db.collection('site_produtos').orderBy('name').onSnapshot(snap => {
+    if(window.receberProdutosRelatorio)receberProdutosRelatorio(snap.docs.map(d=>({id:d.id,...d.data()})));
     const list = document.getElementById('productList');
     if(snap.empty){
       list.innerHTML = '<p class="empty-note">Nenhum produto cadastrado ainda. Use o formulário acima pra adicionar o primeiro.</p>';
@@ -604,6 +605,8 @@ aplicarRecorte.onclick=()=>{
  <p id="nomeProdutoBaixa"></p>
  <form id="formBaixaEstoque">
   <label for="corBaixa">Cor vendida</label><select id="corBaixa" required></select>
+  <label for="precoBaixa">Preço cobrado por rolo (R$)</label><input id="precoBaixa" type="number" min="0" step="0.01" required>
+  <label for="pagamentoBaixa">Pagamento</label><select id="pagamentoBaixa"><option value="recebido">Recebido</option><option value="pendente">Pendente</option></select>
   <label for="quantidadeBaixa">Quantidade de rolos vendidos</label><input id="quantidadeBaixa" type="number" min="1" step="1" value="1" required>
   <p id="mensagemBaixa" role="status"></p>
   <button id="confirmarBaixa" type="submit" class="btn btn-primary">Confirmar baixa</button>
@@ -639,6 +642,8 @@ async function abrirBaixaEstoque(id){
   if(!cores.length)throw new Error('Cadastre as cores e seus estoques em Editar antes de dar baixa.');
   if(cores.some(c=>!c.id))throw new Error('Abra Editar e salve o produto uma vez para atualizar as cores.');
   produtoBaixa=id;tokenBaixa=crypto.randomUUID();
+  document.getElementById('precoBaixa').value=precoVenda(produto);
+  document.getElementById('pagamentoBaixa').value='recebido';
   document.getElementById('nomeProdutoBaixa').textContent=produto.name||'Produto';
   seletorCorBaixa.replaceChildren();
   for(const cor of cores){const opt=new Option((cor.nome||cor.name||'Cor')+' — '+cor.estoque+' rolo(s)',String(cor.id));opt.disabled=Number(cor.estoque)<=0;seletorCorBaixa.add(opt);}
@@ -658,12 +663,18 @@ formBaixa.addEventListener('submit',async e=>{
  if(baixaEmAndamento||!produtoBaixa||!formBaixa.reportValidity())return;
  const quantidade=Number(document.getElementById('quantidadeBaixa').value);
  const corId=seletorCorBaixa.value;
+ const precoCentavos=Math.round(Number(document.getElementById('precoBaixa').value)*100);
+ const pagamento=document.getElementById('pagamentoBaixa').value;
+ if(!Number.isSafeInteger(precoCentavos)||precoCentavos<0){mensagemBaixa.textContent='Confira o preço por rolo.';return;}
  const ref=db.collection('site_produtos').doc(produtoBaixa);
  const operacaoId=tokenBaixa;
+ const vendaRef=db.collection('site_vendas').doc(operacaoId);
  baixaEmAndamento=true;botaoConfirmarBaixa.disabled=true;
  mensagemBaixa.textContent='Atualizando estoque...';
  try{
   await db.runTransaction(async transaction=>{
+   const vendaExistente=await transaction.get(vendaRef);
+   if(vendaExistente.exists)return;
    const doc=await transaction.get(ref);
    if(!doc.exists)throw new Error('Produto não encontrado.');
    const produto=doc.data();
@@ -671,15 +682,76 @@ formBaixa.addEventListener('submit',async e=>{
    if(recentes.some(b=>b.id===operacaoId))return;
    const cores=reduzirEstoqueCor(Array.isArray(produto.cores)?produto.cores:[],corId,quantidade);
    const registro={id:operacaoId,corId,quantidade,data:new Date().toISOString(),usuario:auth.currentUser.uid};
+   const cor=produto.cores.find(c=>String(c.id)===corId);
+   transaction.set(vendaRef,{id:operacaoId,produtoId:ref.id,produtoNome:produto.name||'Produto',corId,corNome:cor.nome||cor.name||'Cor',quantidade,precoCentavos,totalCentavos:precoCentavos*quantidade,pagamento,data:registro.data,recebidoEm:pagamento==='recebido'?registro.data:null,usuario:auth.currentUser.uid});
    transaction.update(ref,{cores,baixasRecentes:[...recentes,registro].slice(-50)});
   });
   dialogBaixa.close();produtoBaixa=null;
   const status=document.getElementById('statusMsg');status.className='ok';status.textContent='Baixa registrada: '+quantidade+' rolo(s). Estoque atualizado.';
   alert('Baixa registrada. Atualize a vitrine para conferir o estoque.');
- }catch(e){mensagemBaixa.textContent='Não foi possível concluir: '+e.message;}
+ }catch(e){mensagemBaixa.textContent='Não foi possível concluir: '+(e.code||'')+' '+e.message;}
  finally{baixaEmAndamento=false;botaoConfirmarBaixa.disabled=false;}
 });
 </script>
 
+<script>
+const painelProdutos=document.createElement('div');
+const mainAdmin=document.querySelector('#panel main');
+while(mainAdmin.firstChild)painelProdutos.append(mainAdmin.firstChild);
+mainAdmin.append(painelProdutos);
+const navRelatorios=document.createElement('nav');
+navRelatorios.style.cssText='display:flex;gap:10px;margin-bottom:20px';
+navRelatorios.innerHTML='<button type="button" class="btn btn-primary" id="abaProdutosAdmin" aria-pressed="true">Produtos</button><button type="button" class="btn btn-ghost" id="abaVendasAdmin" aria-pressed="false">Relatórios de vendas</button>';
+mainAdmin.prepend(navRelatorios);
+const painelVendas=document.createElement('section');
+painelVendas.hidden=true;
+painelVendas.innerHTML='<h2>Relatórios de vendas</h2><label for="mesRelatorio">Mês da venda</label><input id="mesRelatorio" type="month"><p id="erroRelatorio" role="status"></p><div id="resumoRelatorio" style="display:flex;gap:20px;flex-wrap:wrap;margin:20px 0"></div><p>O resumo considera as vendas registradas no mês escolhido. “Recebido” soma os pagamentos confirmados dessas vendas.</p><div style="overflow:auto"><table><thead><tr><th>Data e hora</th><th>Produto / cor</th><th>Quantidade</th><th>Preço por rolo</th><th>Total</th><th>Pagamento</th></tr></thead><tbody id="linhasRelatorio"></tbody></table></div><h3>Baixas anteriores sem valor registrado</h3><p>Registros recuperados dos produtos, limitados às últimas 50 baixas de cada cadastro. Não entram nos totais financeiros.</p><div id="historicoBaixas"></div>';
+mainAdmin.append(painelVendas);
+const campoMes=document.getElementById('mesRelatorio');
+function mesVenda(data){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date(data));}
+const dataVenda=data=>new Date(data).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+const valorVenda=centavos=>(centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+campoMes.value=mesVenda(new Date());
+let vendasRelatorio=[];
+let produtosRelatorio=[];
+let pararRelatorios;
+let usuarioRelatorio;
+function resumirRelatorio(vendas){
+ return vendas.reduce((s,v)=>{s.quantidade+=v.quantidade;s.total+=v.totalCentavos;if(v.pagamento==='recebido')s.recebido+=v.totalCentavos;else s.pendente+=v.totalCentavos;return s;},{quantidade:0,total:0,recebido:0,pendente:0});
+}
+function renderRelatorio(){
+ const vendas=vendasRelatorio.filter(v=>v.data&&mesVenda(v.data)===campoMes.value).sort((a,b)=>b.data.localeCompare(a.data));
+ const resumo=resumirRelatorio(vendas);
+ document.getElementById('resumoRelatorio').innerHTML=[['Rolos vendidos',resumo.quantidade],['Total vendido',valorVenda(resumo.total)],['Recebido dessas vendas',valorVenda(resumo.recebido)],['A receber',valorVenda(resumo.pendente)]].map(([nome,valor])=>'<div class="card"><strong>'+nome+'</strong><div>'+valor+'</div></div>').join('');
+ document.getElementById('linhasRelatorio').innerHTML=vendas.length?vendas.map(v=>'<tr><td>'+escapeText(dataVenda(v.data))+'</td><td>'+escapeText(v.produtoNome)+' / '+escapeText(v.corNome)+'</td><td>'+v.quantidade+'</td><td>'+valorVenda(v.precoCentavos)+'</td><td>'+valorVenda(v.totalCentavos)+'</td><td>'+(v.pagamento==='recebido'?'Recebido':'Pendente <button type="button" class="btn btn-ghost" data-receber-venda="'+escapeText(v.id)+'">Marcar recebido</button>')+'</td></tr>').join(''):'<tr><td colspan="6">Nenhuma venda registrada neste mês.</td></tr>';
+ const ids=new Set(vendasRelatorio.map(v=>v.id));
+ const anteriores=produtosRelatorio.flatMap(p=>(p.baixasRecentes||[]).filter(b=>!ids.has(b.id)&&b.data&&mesVenda(b.data)===campoMes.value).map(b=>({...b,produto:p.name,cor:(p.cores||[]).find(c=>String(c.id)===b.corId)?.nome||b.corId}))).sort((a,b)=>b.data.localeCompare(a.data));
+ document.getElementById('historicoBaixas').innerHTML=anteriores.length?anteriores.map(b=>'<p>'+escapeText(dataVenda(b.data))+' — '+escapeText(b.produto)+' / '+escapeText(b.cor)+' — '+Number(b.quantidade)+' rolo(s). Valor não registrado.</p>').join(''):'<p>Nenhuma baixa anterior neste mês.</p>';
+}
+window.receberProdutosRelatorio=produtos=>{produtosRelatorio=produtos;renderRelatorio();};
+function selecionarAbaAdmin(vendas){painelVendas.hidden=!vendas;painelProdutos.hidden=vendas;document.getElementById('abaProdutosAdmin').setAttribute('aria-pressed',String(!vendas));document.getElementById('abaVendasAdmin').setAttribute('aria-pressed',String(vendas));}
+document.getElementById('abaProdutosAdmin').onclick=()=>selecionarAbaAdmin(false);
+document.getElementById('abaVendasAdmin').onclick=()=>selecionarAbaAdmin(true);
+campoMes.onchange=renderRelatorio;
+auth.onAuthStateChanged(user=>{
+ if(pararRelatorios)pararRelatorios();
+ usuarioRelatorio=user?.uid;
+ vendasRelatorio=[];produtosRelatorio=[];renderRelatorio();
+ if(!user)return;
+ document.getElementById('erroRelatorio').textContent='Carregando vendas...';
+ pararRelatorios=db.collection('site_vendas').onSnapshot(snap=>{
+  if(usuarioRelatorio!==user.uid)return;
+  vendasRelatorio=snap.docs.map(d=>({...d.data(),id:d.id}));
+  document.getElementById('erroRelatorio').textContent='';renderRelatorio();
+ },e=>{document.getElementById('erroRelatorio').textContent='Não foi possível carregar as vendas ('+e.code+'). Confira as permissões da coleção site_vendas no Firestore.';});
+});
+document.addEventListener('click',async e=>{
+ const botao=e.target.closest?.('[data-receber-venda]');if(!botao)return;
+ botao.disabled=true;
+ try{await db.collection('site_vendas').doc(botao.dataset.receberVenda).update({pagamento:'recebido',recebidoEm:new Date().toISOString()});}
+ catch(err){alert('Não foi possível atualizar o pagamento: '+err.message);botao.disabled=false;}
+});
+
+</script>
 </body>
 </html>
