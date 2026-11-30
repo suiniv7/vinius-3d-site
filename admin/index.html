@@ -262,6 +262,7 @@ function startListening(){
           <div class="p-meta">${stockSummary(p)}</div>
         </div>
         <div class="p-actions">
+          ${Array.isArray(p.cores)&&p.cores.length?`<button type="button" class="btn btn-primary" data-baixa-produto="${escapeText(d.id)}">Dar baixa</button>`:''}
           <button class="btn btn-ghost" onclick='editProduct(${JSON.stringify(d.id)})'>Editar</button>
           <button class="btn btn-danger" onclick='deleteProduct(${JSON.stringify(d.id)})'>Excluir</button>
         </div>
@@ -597,5 +598,88 @@ aplicarRecorte.onclick=()=>{
   },'image/png');
 };
 </script>
+
+<dialog id="baixaEstoque" aria-labelledby="tituloBaixa" style="width:min(480px,calc(100vw - 24px));border:1px solid #ddd;border-radius:16px;padding:22px">
+ <h2 id="tituloBaixa">Dar baixa no estoque</h2>
+ <p id="nomeProdutoBaixa"></p>
+ <form id="formBaixaEstoque">
+  <label for="corBaixa">Cor vendida</label><select id="corBaixa" required></select>
+  <label for="quantidadeBaixa">Quantidade de rolos vendidos</label><input id="quantidadeBaixa" type="number" min="1" step="1" value="1" required>
+  <p id="mensagemBaixa" role="status"></p>
+  <button id="confirmarBaixa" type="submit" class="btn btn-primary">Confirmar baixa</button>
+  <button id="cancelarBaixa" type="button" class="btn btn-ghost">Cancelar</button>
+ </form>
+</dialog>
+<script>
+const dialogBaixa=document.getElementById('baixaEstoque');
+const formBaixa=document.getElementById('formBaixaEstoque');
+const seletorCorBaixa=document.getElementById('corBaixa');
+const mensagemBaixa=document.getElementById('mensagemBaixa');
+const botaoConfirmarBaixa=document.getElementById('confirmarBaixa');
+let produtoBaixa=null;
+let baixaEmAndamento=false;
+let tokenBaixa=null;
+
+function reduzirEstoqueCor(cores,id,quantidade){
+ if(!Number.isSafeInteger(quantidade)||quantidade<1)throw new Error('Informe uma quantidade inteira maior que zero.');
+ const indice=cores.findIndex(c=>String(c.id)===id);
+ if(indice<0)throw new Error('Essa cor foi alterada. Feche e abra novamente a baixa.');
+ const estoque=Number(cores[indice].estoque);
+ if(!Number.isSafeInteger(estoque)||estoque<0)throw new Error('O estoque desta cor precisa ser corrigido no cadastro.');
+ if(quantidade>estoque)throw new Error('Estoque insuficiente. Disponível agora: '+estoque+' rolo(s).');
+ return cores.map((cor,i)=>i===indice?{...cor,estoque:estoque-quantidade}:cor);
+}
+async function abrirBaixaEstoque(id){
+ if(baixaEmAndamento)return;
+ try{
+  const snapshot=await db.collection('site_produtos').doc(id).get();
+  if(!snapshot.exists)throw new Error('Produto não encontrado.');
+  const produto=snapshot.data();
+  const cores=Array.isArray(produto.cores)?produto.cores:[];
+  if(!cores.length)throw new Error('Cadastre as cores e seus estoques em Editar antes de dar baixa.');
+  if(cores.some(c=>!c.id))throw new Error('Abra Editar e salve o produto uma vez para atualizar as cores.');
+  produtoBaixa=id;tokenBaixa=crypto.randomUUID();
+  document.getElementById('nomeProdutoBaixa').textContent=produto.name||'Produto';
+  seletorCorBaixa.replaceChildren();
+  for(const cor of cores){const opt=new Option((cor.nome||cor.name||'Cor')+' — '+cor.estoque+' rolo(s)',String(cor.id));opt.disabled=Number(cor.estoque)<=0;seletorCorBaixa.add(opt);}
+  const disponivel=cores.find(c=>Number(c.estoque)>0);
+  seletorCorBaixa.value=disponivel?String(disponivel.id):'';
+  mensagemBaixa.textContent=disponivel?'O estoque será atualizado ao confirmar.':'Todas as cores estão sem estoque.';
+  document.getElementById('quantidadeBaixa').value=1;
+  botaoConfirmarBaixa.disabled=!disponivel;
+  if(!dialogBaixa.open)dialogBaixa.showModal();
+ }catch(e){alert('Não foi possível abrir a baixa: '+e.message);}
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-baixa-produto]');if(b)abrirBaixaEstoque(b.dataset.baixaProduto);});
+document.getElementById('cancelarBaixa').onclick=()=>{if(!baixaEmAndamento)dialogBaixa.close();};
+dialogBaixa.addEventListener('cancel',e=>{if(baixaEmAndamento)e.preventDefault();});
+formBaixa.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(baixaEmAndamento||!produtoBaixa||!formBaixa.reportValidity())return;
+ const quantidade=Number(document.getElementById('quantidadeBaixa').value);
+ const corId=seletorCorBaixa.value;
+ const ref=db.collection('site_produtos').doc(produtoBaixa);
+ const operacaoId=tokenBaixa;
+ baixaEmAndamento=true;botaoConfirmarBaixa.disabled=true;
+ mensagemBaixa.textContent='Atualizando estoque...';
+ try{
+  await db.runTransaction(async transaction=>{
+   const doc=await transaction.get(ref);
+   if(!doc.exists)throw new Error('Produto não encontrado.');
+   const produto=doc.data();
+   const recentes=Array.isArray(produto.baixasRecentes)?produto.baixasRecentes:[];
+   if(recentes.some(b=>b.id===operacaoId))return;
+   const cores=reduzirEstoqueCor(Array.isArray(produto.cores)?produto.cores:[],corId,quantidade);
+   const registro={id:operacaoId,corId,quantidade,data:new Date().toISOString(),usuario:auth.currentUser.uid};
+   transaction.update(ref,{cores,baixasRecentes:[...recentes,registro].slice(-50)});
+  });
+  dialogBaixa.close();produtoBaixa=null;
+  const status=document.getElementById('statusMsg');status.className='ok';status.textContent='Baixa registrada: '+quantidade+' rolo(s). Estoque atualizado.';
+  alert('Baixa registrada. Atualize a vitrine para conferir o estoque.');
+ }catch(e){mensagemBaixa.textContent='Não foi possível concluir: '+e.message;}
+ finally{baixaEmAndamento=false;botaoConfirmarBaixa.disabled=false;}
+});
+</script>
+
 </body>
 </html>
